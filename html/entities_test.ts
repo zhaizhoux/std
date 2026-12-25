@@ -107,4 +107,40 @@ Deno.test("unescape()", async (t) => {
       },
     );
   });
+
+  await t.step("does not double-unescape entities", async (t) => {
+    await t.step("named entity followed by numeric entity", () => {
+      assertEquals(unescape("&amp;#65;"), "&#65;");
+      assertEquals(
+        unescape("&amp;#x3c;script&amp;#x3e;"),
+        "&#x3c;script&#x3e;",
+      );
+      assertEquals(unescape("&amp;lt;"), "&lt;");
+    });
+    await t.step("round-trips strings containing HTML entities", () => {
+      assertEquals(unescape(escape("&#60;b&#62;")), "&#60;b&#62;");
+      assertEquals(
+        unescape(escape("&#x3c;script&#x3e;")),
+        "&#x3c;script&#x3e;",
+      );
+      assertEquals(unescape(escape("&lt;div&gt;")), "&lt;div&gt;");
+    });
+    await t.step("numeric entity followed by another entity", () => {
+      assertEquals(unescape("&#38;#65;"), "&#65;");
+      assertEquals(unescape("&#38;#x41;"), "&#x41;");
+      assertEquals(unescape("&#x26;#65;"), "&#65;");
+      assertEquals(unescape("&#38;lt;"), "&lt;");
+    });
+    await t.step("full entity list does not double-unescape", () => {
+      assertEquals(unescape("&amp;#65;", { entityList }), "&#65;");
+      assertEquals(unescape("&amp#65;", { entityList }), "&#65;");
+      assertEquals(
+        unescape("&amp;#x3c;script&amp;#x3e;", { entityList }),
+        "&#x3c;script&#x3e;",
+      );
+    });
+    await t.step("empty entity list still unescapes numeric entities", () => {
+      assertEquals(unescape("&amp;&#65;&#x42;", { entityList: {} }), "&amp;AB");
+    });
+  });
 });
