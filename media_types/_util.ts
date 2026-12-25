@@ -70,24 +70,71 @@ export function consumeMediaParam(
   return [param, value, rest];
 }
 
-export function decode2331Encoding(v: string): string | undefined {
-  const sv = v.split(`'`, 3);
-  if (sv.length !== 3) {
+const encoder = new TextEncoder();
+const decoder = new TextDecoder();
+
+function hexVal(code: number): number {
+  if (code >= 0x30 && code <= 0x39) return code - 0x30;
+  if (code >= 0x41 && code <= 0x46) return code - 0x37;
+  if (code >= 0x61 && code <= 0x66) return code - 0x57;
+  return -1;
+}
+
+export function decodePercentToBytes(v: string): Uint8Array | undefined {
+  const bytes: number[] = [];
+  for (let i = 0; i < v.length; i++) {
+    if (v[i] === "%") {
+      if (i + 2 >= v.length) {
+        return undefined;
+      }
+      const hi = hexVal(v.charCodeAt(i + 1));
+      const lo = hexVal(v.charCodeAt(i + 2));
+      if (hi === -1 || lo === -1) {
+        return undefined;
+      }
+      bytes.push((hi << 4) | lo);
+      i += 2;
+    } else {
+      const code = v.charCodeAt(i);
+      if (code < 0x80) {
+        bytes.push(code);
+      } else {
+        const cp = v.codePointAt(i)!;
+        for (const b of encoder.encode(String.fromCodePoint(cp))) {
+          bytes.push(b);
+        }
+        if (cp > 0xffff) {
+          i++;
+        }
+      }
+    }
+  }
+  return new Uint8Array(bytes);
+}
+
+export function decode2331Bytes(v: string): Uint8Array | undefined {
+  const firstQuote = v.indexOf("'");
+  if (firstQuote === -1) {
     return undefined;
   }
-  const [sv0, , sv2] = sv as [string, string, string];
-  const charset = sv0.toLowerCase();
-  if (!charset) {
+  const secondQuote = v.indexOf("'", firstQuote + 1);
+  if (secondQuote === -1) {
     return undefined;
   }
+  const charset = v.slice(0, firstQuote).toLowerCase();
   if (charset !== "us-ascii" && charset !== "utf-8") {
     return undefined;
   }
-  const encv = decodeURI(sv2);
-  if (!encv) {
+  const raw = v.slice(secondQuote + 1);
+  if (!raw) {
     return undefined;
   }
-  return encv;
+  return decodePercentToBytes(raw);
+}
+
+export function decode2331Encoding(v: string): string | undefined {
+  const bytes = decode2331Bytes(v);
+  return bytes ? decoder.decode(bytes) : undefined;
 }
 
 function indexOf<T>(s: Iterable<T>, fn: (s: T) => boolean): number {

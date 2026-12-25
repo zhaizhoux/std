@@ -96,6 +96,10 @@ Deno.test({
       [`us-ascii'en-us'`, undefined],
       [`us-ascii'en-us'This%20is%20%2A%2A%2Afun%2A%2A%2A`, "This is ***fun***"],
       [`UTF-8''foo-a%cc%88.html`, "foo-ä.html"],
+      [`UTF-8''a%26b%3Bc%2Fd%23e.txt`, "a&b;c/d#e.txt"],
+      [`UTF-8''it's%20ok.txt`, "it's ok.txt"],
+      [`UTF-8''bad%2`, undefined],
+      [`UTF-8''bad%ZZ`, undefined],
     ] as const;
     for (const [fixture, expected] of fixtures) {
       assertEquals(decode2331Encoding(fixture), expected);

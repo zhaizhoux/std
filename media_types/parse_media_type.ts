@@ -1,9 +1,16 @@
 // Copyright 2018-2026 the Deno authors. MIT license.
 // This module is browser compatible.
 
-import { consumeMediaParam, decode2331Encoding } from "./_util.ts";
+import {
+  consumeMediaParam,
+  decode2331Bytes,
+  decode2331Encoding,
+  decodePercentToBytes,
+} from "./_util.ts";
 
 const SEMICOLON_REGEXP = /^\s*;\s*$/;
+const encoder = new TextEncoder();
+const decoder = new TextDecoder();
 /**
  * Parses the media type and any optional parameters, per
  * {@link https://www.rfc-editor.org/rfc/rfc1521.html | RFC 1521}.
@@ -78,7 +85,6 @@ export function parseMediaType(
 
   // Stitch together any continuations or things with stars
   // (i.e. RFC 2231 things with stars: "foo*0" or "foo*")
-  let str = "";
   for (const [key, pieceMap] of continuation) {
     const singlePartKey = `${key}*`;
     const type = pieceMap[singlePartKey];
@@ -90,34 +96,41 @@ export function parseMediaType(
       continue;
     }
 
-    str = "";
+    const chunks: Uint8Array[] = [];
     let valid = false;
     for (let n = 0;; n++) {
       const simplePart = `${key}*${n}`;
-      let type = pieceMap[simplePart];
-      if (type) {
+      let part = pieceMap[simplePart];
+      if (part) {
         valid = true;
-        str += type;
+        chunks.push(encoder.encode(part));
         continue;
       }
       const encodedPart = `${simplePart}*`;
-      type = pieceMap[encodedPart];
-      if (!type) {
+      part = pieceMap[encodedPart];
+      if (!part) {
         break;
       }
       valid = true;
-      if (n === 0) {
-        const decv = decode2331Encoding(type);
-        if (decv) {
-          str += decv;
-        }
-      } else {
-        const decv = decodeURI(type);
-        str += decv;
+      const bytes = n === 0
+        ? decode2331Bytes(part)
+        : decodePercentToBytes(part);
+      if (bytes) {
+        chunks.push(bytes);
       }
     }
     if (valid) {
-      params[key] = str;
+      let totalLen = 0;
+      for (const chunk of chunks) {
+        totalLen += chunk.length;
+      }
+      const merged = new Uint8Array(totalLen);
+      let offset = 0;
+      for (const chunk of chunks) {
+        merged.set(chunk, offset);
+        offset += chunk.length;
+      }
+      params[key] = decoder.decode(merged);
     }
   }
 

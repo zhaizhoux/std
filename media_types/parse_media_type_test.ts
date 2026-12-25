@@ -1,7 +1,7 @@
 // Copyright 2018-2026 the Deno authors. MIT license.
 
 import { assertEquals, assertThrows } from "@std/assert";
-import { parseMediaType } from "./mod.ts";
+import { formatMediaType, parseMediaType } from "./mod.ts";
 
 Deno.test({
   name: "parseMediaType()",
@@ -84,11 +84,42 @@ Deno.test({
         "form-data",
         { name: "file", filename: `C:\\新建文件夹\\中文第二次测试.mp4` },
       ],
+      [
+        `attachment; filename*=UTF-8''a%26b%3Bc.txt`,
+        "attachment",
+        { filename: "a&b;c.txt" },
+      ],
+      [
+        `attachment; filename*0*=UTF-8''a; filename*1*=%2F%3B%23`,
+        "attachment",
+        { filename: "a/;#" },
+      ],
+      [
+        `attachment; filename*0*=UTF-8''%E2%82; filename*1*=%AC`,
+        "attachment",
+        { filename: "€" },
+      ],
+      [
+        `attachment; filename*0*=UTF-8''%F0%9F; filename*1*=%98%80; filename*2=".txt"`,
+        "attachment",
+        { filename: "😀.txt" },
+      ],
+      [
+        `attachment; filename*=UTF-8''it's%20a%26b.txt`,
+        "attachment",
+        { filename: "it's a&b.txt" },
+      ],
     ];
 
     for (const [fixture, mediaType, params] of fixtures) {
       assertEquals(parseMediaType(fixture), [mediaType, params]);
     }
+
+    const roundTrip = { filename: "ä&b;c/d#e.txt" };
+    assertEquals(
+      parseMediaType(formatMediaType("attachment", roundTrip)),
+      ["attachment", roundTrip],
+    );
   },
 });
 
