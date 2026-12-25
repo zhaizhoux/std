@@ -215,3 +215,17 @@ Deno.test({
     }
   },
 });
+
+Deno.test({
+  name: `decodeAscii85() round-trips Adobe delimited data ending in "<"`,
+  fn() {
+    const data = new Uint8Array([0xc6, 0x91, 0xeb, 0x81]);
+    const encoded = encodeAscii85(data, { delimiter: true });
+    assertEquals(encoded, "<~`f]S<~>");
+    assertEquals(decodeAscii85(encoded), data);
+
+    const shortData = new Uint8Array([0x96]);
+    const shortEncoded = encodeAscii85(shortData, { delimiter: true });
+    assertEquals(decodeAscii85(shortEncoded), shortData);
+  },
+});

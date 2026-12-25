@@ -96,6 +96,24 @@ Deno.test("decodeVarint32() handles with offset", () => {
     [4294967295, 9],
   );
 });
+Deno.test("decodeVarint32() throws on empty, truncated, or >32-bit input", () => {
+  assertThrows(() => decodeVarint32(Uint8Array.of()), RangeError);
+  assertThrows(() => decodeVarint32(Uint8Array.of(0x80)), RangeError);
+  assertThrows(() => decodeVarint32(Uint8Array.of(0xff, 0xff)), RangeError);
+  assertThrows(
+    () => decodeVarint32(Uint8Array.of(0x80, 0x80, 0x80, 0x80, 0x80, 0x01)),
+    RangeError,
+  );
+  assertThrows(
+    () => decodeVarint32(Uint8Array.of(0xff, 0xff, 0xff, 0xff, 0x7f)),
+    RangeError,
+  );
+  assertThrows(
+    () => decodeVarint32(Uint8Array.of(0x80, 0x80, 0x80, 0x80, 0x10)),
+    RangeError,
+  );
+  assertThrows(() => decodeVarint32(Uint8Array.of(0x01), 1), RangeError);
+});
 Deno.test("encodeVarint() handles manual", () => {
   assertEquals(encodeVarint(300, new Uint8Array(2)), [
     Uint8Array.of(172, 2),

@@ -174,12 +174,12 @@ export function decodeVarint(buf: Uint8Array, offset = 0): [bigint, number] {
 export function decodeVarint32(buf: Uint8Array, offset = 0): [number, number] {
   let shift = 0;
   let decoded = 0;
-  for (
-    let i = offset;
-    i <= Math.min(buf.length, offset + MaxVarintLen32);
-    i += 1, shift += SHIFT
-  ) {
+  const end = Math.min(buf.length, offset + MaxVarintLen32);
+  for (let i = offset; i < end; i += 1, shift += SHIFT) {
     const byte = buf[i]!;
+    if (shift === 28 && byte > 0x0f) {
+      break;
+    }
     decoded += (byte & REST) * Math.pow(2, shift);
     if (!(byte & MSB)) return [decoded, i + 1];
   }
